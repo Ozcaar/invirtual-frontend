@@ -1,13 +1,13 @@
 import { HttpErrorResponse } from "@angular/common/http";
 import { Component, OnInit, signal } from "@angular/core";
-import { LucideCirclePlus } from "@lucide/angular";
+import { LucideHeart } from "@lucide/angular";
 import { InvitationService } from "./invitation.service";
 import type { InvitationReadDTO } from "./invitation.types";
 
 @Component({
   selector: "app-home",
   standalone: true,
-  imports: [LucideCirclePlus],
+  imports: [LucideHeart],
   templateUrl: "./home.component.html",
 })
 export class HomeComponent implements OnInit {
