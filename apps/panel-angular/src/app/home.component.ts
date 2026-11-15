@@ -1,21 +1,25 @@
 import { HttpErrorResponse } from "@angular/common/http";
 import { Component, OnInit, signal } from "@angular/core";
 import { LucideCirclePlus } from "@lucide/angular";
+import { Router, RouterLink } from "@angular/router";
 import { InvitationService } from "./invitation.service";
 import type { InvitationReadDTO } from "./invitation.types";
 
 @Component({
   selector: "app-home",
   standalone: true,
-  imports: [LucideCirclePlus],
+  imports: [LucideCirclePlus, RouterLink],
   templateUrl: "./home.component.html",
 })
 export class HomeComponent implements OnInit {
   protected readonly events = signal<InvitationReadDTO[]>([]);
   protected readonly isLoading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly eventCreated: boolean;
 
-  constructor(private readonly invitationService: InvitationService) {}
+  constructor(private readonly invitationService: InvitationService, router: Router) {
+    this.eventCreated = router.getCurrentNavigation()?.extras.state?.['eventCreated'] === true;
+  }
 
   ngOnInit(): void {
     void this.loadEvents();

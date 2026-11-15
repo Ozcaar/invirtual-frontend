@@ -1,0 +1,124 @@
+<header class="mb-9 border-b border-border pb-7">
+  <a routerLink="/panel" class="inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+    <svg lucideArrowLeft aria-hidden="true" class="size-4"></svg>
+    Volver al inicio
+  </a>
+  <h1 class="mt-4 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Crear evento</h1>
+  <p class="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Comienza con los datos de tu evento y el identificador de su invitación.</p>
+</header>
+
+<div class="grid min-w-0 items-start gap-10 lg:grid-cols-[1.1fr_0.9fr] xl:gap-16">
+  <form [formGroup]="form" (ngSubmit)="submit()" class="min-w-0" novalidate>
+    @if (created()) {
+      <div role="status" class="mb-6 rounded-sm border border-accent/70 bg-accent/25 p-5 text-sm leading-6">
+        Tu evento se creó correctamente.
+        <a routerLink="/panel" class="font-semibold underline underline-offset-4">Volver a mis eventos</a>
+      </div>
+    }
+    <fieldset [disabled]="isSubmitting() || created()" class="min-w-0 space-y-6 disabled:opacity-70">
+      <legend class="sr-only">Datos para crear un evento</legend>
+      <section class="rounded-sm border border-border bg-card p-5 sm:p-7" aria-labelledby="event-data-title">
+        <div class="mb-6 flex items-center gap-3">
+          <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-sm bg-primary/20 text-sm font-semibold">1</span>
+          <div>
+            <h2 id="event-data-title" class="text-base font-semibold">Datos del evento</h2>
+            <p class="mt-1 text-sm text-muted-foreground">Dale un nombre y elige su tipo.</p>
+          </div>
+        </div>
+        <div class="space-y-5">
+          <div>
+            <label for="event-name" class="mb-2 block text-sm font-medium">Nombre del evento <span aria-hidden="true">*</span></label>
+            <input id="event-name" formControlName="name" type="text" required minlength="3" maxlength="100" autocomplete="off" placeholder="Nombre de tu evento" (input)="onNameInput()" (blur)="trimName()" [attr.aria-invalid]="fieldError('name') ? 'true' : null" aria-describedby="event-name-help event-name-error" class="min-h-11 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
+            <p id="event-name-help" class="mt-2 text-xs leading-5 text-muted-foreground">Entre 3 y 100 caracteres.</p>
+            <p id="event-name-error" aria-live="polite" class="mt-1 text-sm font-medium">{{ fieldError('name') }}</p>
+          </div>
+          <div>
+            <label for="event-type" class="mb-2 block text-sm font-medium">Tipo de evento <span aria-hidden="true">*</span></label>
+            <select id="event-type" formControlName="invitationTypeId" required [attr.aria-invalid]="fieldError('invitationTypeId') ? 'true' : null" aria-describedby="event-type-status event-type-error" class="min-h-11 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60">
+              <option [ngValue]="null">Selecciona un tipo</option>
+              @for (type of types(); track type.invitationTypeId) {
+                <option [ngValue]="type.invitationTypeId">{{ type.name }}</option>
+              }
+            </select>
+            <div id="event-type-status" class="mt-2 text-xs leading-5 text-muted-foreground" aria-live="polite">
+              @if (loadingTypes()) {
+                <p role="status">Cargando tipos de evento…</p>
+              } @else if (catalogError()) {
+                <p role="alert">{{ catalogError() }}</p>
+              } @else if (types().length === 0) {
+                <p>No hay tipos de evento disponibles en este momento.</p>
+              }
+              @if (!loadingTypes()) {
+                <button type="button" (click)="loadTypes()" class="mt-1 min-h-9 rounded-sm font-semibold text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  {{ catalogError() || types().length === 0 ? 'Reintentar' : 'Actualizar tipos disponibles' }}
+                </button>
+              }
+            </div>
+            <p id="event-type-error" aria-live="polite" class="mt-1 text-sm font-medium">{{ fieldError('invitationTypeId') }}</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="rounded-sm border border-border bg-card p-5 sm:p-7" aria-labelledby="event-link-title">
+        <div class="mb-6 flex items-center gap-3">
+          <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-sm bg-accent/40 text-sm font-semibold">2</span>
+          <div>
+            <h2 id="event-link-title" class="text-base font-semibold">Enlace</h2>
+            <p class="mt-1 text-sm text-muted-foreground">Elige cómo identificar tu invitación.</p>
+          </div>
+        </div>
+        <label for="event-slug" class="mb-2 block text-sm font-medium">Identificador del enlace <span aria-hidden="true">*</span></label>
+        <input id="event-slug" formControlName="slugUrl" type="text" required minlength="3" maxlength="50" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="nombre-de-tu-evento" (input)="onSlugInput()" (blur)="normalizeSlug()" [attr.aria-invalid]="fieldError('slugUrl') ? 'true' : null" aria-describedby="event-slug-help event-slug-error" class="min-h-11 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
+        <p id="event-slug-help" class="mt-2 text-xs leading-5 text-muted-foreground">Lo generamos a partir del nombre. Puedes editarlo: entre 3 y 50 caracteres, con letras sin acentos, números y guiones.</p>
+        <p id="event-slug-error" aria-live="polite" class="mt-1 text-sm font-medium">{{ fieldError('slugUrl') }}</p>
+      </section>
+
+      <aside class="flex gap-3 rounded-sm border border-primary/50 bg-primary/10 p-5" aria-label="Condiciones de creación">
+        <svg lucideInfo aria-hidden="true" class="mt-0.5 size-5 shrink-0"></svg>
+        <div class="text-sm leading-6">
+          <p class="font-semibold">Antes de crear tu evento</p>
+          <p class="mt-1">Si tienes un derecho de uso comprado disponible, se utilizará automáticamente el más antiguo. El cupo y la vigencia dependerán de ese derecho.</p>
+          <p class="mt-2">Si no tienes uno disponible, se creará una demo para 50 personas durante 3 días, siempre que no tengas otra demo activa y vigente.</p>
+        </div>
+      </aside>
+
+      @if (submitError()) {
+        <div role="alert" class="rounded-sm border border-border bg-secondary/40 p-5 text-sm leading-6">
+          <p>{{ submitError() }}</p>
+          <a routerLink="/panel" class="mt-2 inline-flex min-h-9 items-center font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Consultar mis eventos</a>
+        </div>
+      }
+      @if (!created()) {
+        <button type="submit" [disabled]="isSubmitting() || loadingTypes() || !!catalogError() || types().length === 0" class="min-h-11 w-full rounded-sm bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+          {{ isSubmitting() ? 'Creando evento…' : 'Crear evento' }}
+        </button>
+      }
+      @if (isSubmitting()) {
+        <p role="status" class="text-sm text-muted-foreground">Estamos creando tu evento. Espera un momento.</p>
+      }
+    </fieldset>
+  </form>
+
+  <aside class="min-w-0 self-start lg:top-24 [@media(min-width:64rem)_and_(min-height:48rem)]:sticky" aria-labelledby="event-preview-title">
+    <h2 id="event-preview-title" class="mb-5 text-sm font-semibold">Tu invitación empieza aquí</h2>
+    <div class="relative mx-auto w-full max-w-sm px-3 pb-4 pt-3 sm:px-5">
+      <div aria-hidden="true" class="absolute inset-x-5 bottom-1 top-6 rotate-[3deg] rounded-sm border border-accent/60 bg-accent/35"></div>
+      <div class="relative flex min-h-[27rem] min-w-0 flex-col items-center rounded-sm border border-border border-t-4 border-t-primary bg-card px-6 py-9 text-center sm:px-8">
+        <span aria-hidden="true" class="grid size-9 place-items-center rounded-full border border-primary/60 text-sm font-semibold">i</span>
+        <p class="mt-8 max-w-full break-words text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">{{ selectedTypeName() }}</p>
+        <div aria-hidden="true" class="my-5 h-px w-10 bg-primary"></div>
+        <p class="max-w-full break-words text-3xl font-medium leading-tight tracking-tight text-foreground sm:text-4xl">{{ form.controls.name.value.trim() || 'Nombre de tu evento' }}</p>
+        <p class="mt-5 text-sm leading-6 text-muted-foreground">Una ocasión para celebrar.</p>
+        <div aria-hidden="true" class="mt-auto flex items-center gap-2 pt-10">
+          <span class="size-1.5 rounded-full bg-primary"></span>
+          <span class="size-1.5 rounded-full bg-secondary"></span>
+          <span class="size-1.5 rounded-full bg-accent"></span>
+        </div>
+      </div>
+    </div>
+    @if (form.controls.slugUrl.value) {
+      <p class="mx-auto mt-5 max-w-sm break-all text-center text-xs leading-5 text-muted-foreground">Identificador: <span class="font-medium text-foreground">{{ form.controls.slugUrl.value }}</span></p>
+    }
+    <p class="mx-auto mt-3 max-w-sm text-center text-xs leading-5 text-muted-foreground">Representación orientativa; no es el diseño final de tu invitación.</p>
+  </aside>
+</div>

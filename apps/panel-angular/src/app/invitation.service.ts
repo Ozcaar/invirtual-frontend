@@ -3,7 +3,7 @@ import { Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../environments/environment';
 import { AuthService } from './auth.service';
-import type { InvitationReadDTO } from './invitation.types';
+import type { InvitationCreateDTO, InvitationReadDTO, InvitationTypeReadDTO } from './invitation.types';
 
 @Injectable({ providedIn: 'root' })
 export class InvitationService {
@@ -18,6 +18,28 @@ export class InvitationService {
 
     return firstValueFrom(
       this.http.get<InvitationReadDTO[]>(new URL('/invitation/list', environment.apiBase).toString(), {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      }),
+    );
+  }
+
+  async getInvitationTypes(): Promise<InvitationTypeReadDTO[]> {
+    const session = await this.auth.getSession();
+    if (!session) throw new Error('Se requiere una sesión activa para consultar tipos de evento.');
+
+    return firstValueFrom(
+      this.http.get<InvitationTypeReadDTO[]>(new URL('/invitation/type/list', environment.apiBase).toString(), {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      }),
+    );
+  }
+
+  async createInvitation(invitation: InvitationCreateDTO): Promise<InvitationReadDTO> {
+    const session = await this.auth.getSession();
+    if (!session) throw new Error('Se requiere una sesión activa para crear un evento.');
+
+    return firstValueFrom(
+      this.http.post<InvitationReadDTO>(new URL('/invitation', environment.apiBase).toString(), invitation, {
         headers: { Authorization: `Bearer ${session.access_token}` },
       }),
     );
