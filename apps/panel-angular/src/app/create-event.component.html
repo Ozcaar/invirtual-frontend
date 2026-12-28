@@ -4,121 +4,284 @@
     Volver al inicio
   </a>
   <h1 class="mt-4 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Crear evento</h1>
-  <p class="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Comienza con los datos de tu evento y el identificador de su invitación.</p>
+  <p class="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
+    Puedes guardar un borrador con solo elegir un plan. Guardar conserva tu derecho de uso y no inicia ningún cobro ni vigencia.
+  </p>
 </header>
 
-<div class="grid min-w-0 items-start gap-10 lg:grid-cols-[1.1fr_0.9fr] xl:gap-16">
-  <form [formGroup]="form" (ngSubmit)="submit()" class="min-w-0" novalidate>
-    @if (created()) {
-      <div role="status" class="mb-6 rounded-sm border border-accent/70 bg-accent/25 p-5 text-sm leading-6">
-        Tu evento se creó correctamente.
-        <a routerLink="/panel" class="font-semibold underline underline-offset-4">Volver a mis eventos</a>
-      </div>
-    }
-    <fieldset [disabled]="isSubmitting() || created()" class="min-w-0 space-y-6 disabled:opacity-70">
-      <legend class="sr-only">Datos para crear un evento</legend>
-      <section class="rounded-sm border border-border bg-card p-5 sm:p-7" aria-labelledby="event-data-title">
-        <div class="mb-6 flex items-center gap-3">
-          <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-sm bg-primary/20 text-sm font-semibold">1</span>
-          <div>
-            <h2 id="event-data-title" class="text-base font-semibold">Datos del evento</h2>
-            <p class="mt-1 text-sm text-muted-foreground">Dale un nombre y elige su tipo.</p>
+@if (screen() === 'loading') {
+  <p role="status" class="rounded-sm border border-border bg-card p-5 text-sm">Consultando tu borrador y tus opciones…</p>
+} @else if (screen() === 'checkout') {
+  @if (checkout(); as pending) {
+    <section class="max-w-2xl rounded-sm border border-primary/50 bg-primary/10 p-6 sm:p-8" aria-labelledby="checkout-title">
+      <h2 id="checkout-title" class="text-lg font-semibold">{{ pending.status === 'FULFILLED' && pending.invitationUuid ? 'Resultado de tu compra' : 'Checkout pendiente' }}</h2>
+      @if (draft(); as saved) {
+        <p class="mt-3 break-words font-medium">{{ saved.name || 'Evento sin nombre' }} · {{ saved.plan.name }}</p>
+      }
+      <p class="mt-3 text-sm leading-6" role="status">{{ checkoutMessage(pending) }}</p>
+      @if (pending.status !== 'FULFILLED') {
+        <p class="mt-2 text-sm leading-6">Mientras se resuelve, no podrás cambiar ni descartar el borrador.</p>
+      }
+      <button type="button" (click)="load()" class="mt-5 min-h-11 rounded-sm border border-border bg-card px-5 text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        Actualizar estado
+      </button>
+    </section>
+  }
+} @else if (screen() === 'error') {
+  <div role="alert" class="max-w-2xl rounded-sm border border-border bg-card p-5 text-sm leading-6">
+    <p>{{ error() }}</p>
+    <button type="button" (click)="load()" class="mt-3 min-h-10 rounded-sm border border-border px-4 font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Reintentar</button>
+  </div>
+} @else {
+  @if (notice()) {
+    <p role="status" class="mb-6 rounded-sm border border-accent/70 bg-accent/25 px-5 py-4 text-sm leading-6">{{ notice() }}</p>
+  }
+  @if (screen() === 'recover' || screen() === 'saved') {
+    @if (draft(); as saved) {
+      <section class="max-w-2xl rounded-sm border border-border border-t-4 border-t-primary bg-card p-6 sm:p-8" aria-labelledby="draft-title">
+        <h2 id="draft-title" role="status" class="text-xl font-semibold">
+          {{ screen() === 'saved' ? 'Borrador guardado' : 'Tienes un borrador guardado' }}
+        </h2>
+        <p class="mt-5 break-words text-2xl font-medium leading-tight">{{ saved.name || 'Evento sin nombre' }}</p>
+        <p class="mt-2 text-sm leading-6 text-muted-foreground">
+          {{ savedMode(saved) === 'DEMO' ? 'Demo · Plan base: ' : 'Plan: ' }}{{ saved.plan.name }}
+          {{ saved.plan.active ? '' : ' (inactivo)' }}
+        </p>
+        @if (saved.template; as template) {
+          <p class="text-sm leading-6 text-muted-foreground">Plantilla guardada: {{ template.name }}</p>
+        }
+        <p class="text-sm leading-6 text-muted-foreground">Última modificación: {{ saved.updatedAt | date:'dd/MM/yyyy, HH:mm' }}</p>
+        @if (screen() === 'recover' && selection) {
+          <div class="mt-5 rounded-sm border border-accent/70 bg-accent/25 p-4 text-sm leading-6">
+            @if (selection === 'invalid') {
+              <p>El enlace no identifica un plan válido. Puedes retomar el borrador que ya tienes.</p>
+            } @else if (!canUseSelection()) {
+              <p>Elegiste {{ selectionName() }} en la página de planes. Esa opción ya no está disponible para una nueva selección.</p>
+            } @else {
+              <p>Elegiste <strong>{{ selectionName() }}</strong> en la página de planes. Puedes probar esta selección en tu borrador y decidir si guardas los cambios.</p>
+            }
           </div>
-        </div>
-        <div class="space-y-5">
-          <div>
-            <label for="event-name" class="mb-2 block text-sm font-medium">Nombre del evento <span aria-hidden="true">*</span></label>
-            <input id="event-name" formControlName="name" type="text" required minlength="3" maxlength="100" autocomplete="off" placeholder="Nombre de tu evento" (input)="onNameInput()" (blur)="trimName()" [attr.aria-invalid]="fieldError('name') ? 'true' : null" aria-describedby="event-name-help event-name-error" class="min-h-11 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
-            <p id="event-name-help" class="mt-2 text-xs leading-5 text-muted-foreground">Entre 3 y 100 caracteres.</p>
-            <p id="event-name-error" aria-live="polite" class="mt-1 text-sm font-medium">{{ fieldError('name') }}</p>
-          </div>
-          <div>
-            <label for="event-type" class="mb-2 block text-sm font-medium">Tipo de evento <span aria-hidden="true">*</span></label>
-            <select id="event-type" formControlName="invitationTypeId" required [attr.aria-invalid]="fieldError('invitationTypeId') ? 'true' : null" aria-describedby="event-type-status event-type-error" class="min-h-11 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60">
-              <option [ngValue]="null">Selecciona un tipo</option>
-              @for (type of types(); track type.invitationTypeId) {
-                <option [ngValue]="type.invitationTypeId">{{ type.name }}</option>
-              }
-            </select>
-            <div id="event-type-status" class="mt-2 text-xs leading-5 text-muted-foreground" aria-live="polite">
-              @if (loadingTypes()) {
-                <p role="status">Cargando tipos de evento…</p>
-              } @else if (catalogError()) {
-                <p role="alert">{{ catalogError() }}</p>
-              } @else if (types().length === 0) {
-                <p>No hay tipos de evento disponibles en este momento.</p>
-              }
-              @if (!loadingTypes()) {
-                <button type="button" (click)="loadTypes()" class="mt-1 min-h-9 rounded-sm font-semibold text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  {{ catalogError() || types().length === 0 ? 'Reintentar' : 'Actualizar tipos disponibles' }}
-                </button>
-              }
+        }
+        @if (savedMode(saved) === 'DEMO' && !context()?.demo?.eligible) {
+          <p class="mt-4 text-sm leading-6">La demo todavía no está disponible para publicar. Puedes seguir preparando el borrador.</p>
+        } @else if (savedMode(saved) !== 'DEMO' && saved.entitlementPlanMatch === 'DIFFERENT_PLAN') {
+          <p class="mt-4 text-sm leading-6">Tu derecho disponible corresponde a otro plan. Podrás revisar la selección al retomar el borrador.</p>
+        } @else if (savedMode(saved) !== 'DEMO' && saved.entitlementPlanMatch === 'UNKNOWN_PLAN') {
+          <p class="mt-4 text-sm leading-6">Tu derecho disponible tiene un plan sin identificar. Podrás retomar el borrador sin consumirlo.</p>
+        }
+        @if (confirmingDiscard()) {
+          <div class="mt-6 rounded-sm border border-border bg-background p-5" role="group" aria-labelledby="discard-title">
+            <h3 id="discard-title" class="font-semibold">¿Descartar este borrador?</h3>
+            <p class="mt-2 text-sm leading-6">Perderás los datos guardados del borrador. Esta acción es definitiva y conserva tus derechos disponibles.</p>
+            <div class="mt-4 flex flex-wrap gap-3">
+              <button type="button" (click)="confirmingDiscard.set(false)" [disabled]="busy()" class="min-h-11 rounded-sm border border-border px-4 text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Conservar borrador</button>
+              <button type="button" (click)="discard()" [disabled]="busy() || reloadRequired()" class="min-h-11 rounded-sm bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                {{ busy() ? 'Descartando…' : 'Descartar definitivamente' }}
+              </button>
             </div>
-            <p id="event-type-error" aria-live="polite" class="mt-1 text-sm font-medium">{{ fieldError('invitationTypeId') }}</p>
           </div>
-        </div>
-      </section>
-
-      <section class="rounded-sm border border-border bg-card p-5 sm:p-7" aria-labelledby="event-link-title">
-        <div class="mb-6 flex items-center gap-3">
-          <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-sm bg-accent/40 text-sm font-semibold">2</span>
-          <div>
-            <h2 id="event-link-title" class="text-base font-semibold">Enlace</h2>
-            <p class="mt-1 text-sm text-muted-foreground">Elige cómo identificar tu invitación.</p>
+        } @else {
+          <div class="mt-7 flex flex-wrap gap-3">
+            <button type="button" (click)="edit()" [disabled]="busy() || reloadRequired()" class="min-h-11 rounded-sm bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60">
+              {{ screen() === 'saved' ? 'Seguir editando' : 'Retomar borrador' }}
+            </button>
+            @if (screen() === 'recover' && canUseSelection()) {
+              <button type="button" (click)="edit(true)" [disabled]="busy() || reloadRequired()" class="min-h-11 rounded-sm border border-border px-4 text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60">
+                Aplicar selección: {{ selectionName() }}
+              </button>
+            }
+            <button type="button" (click)="confirmingDiscard.set(true)" [disabled]="busy() || reloadRequired()" class="min-h-11 rounded-sm px-3 text-sm font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60">
+              Descartar borrador
+            </button>
           </div>
-        </div>
-        <label for="event-slug" class="mb-2 block text-sm font-medium">Identificador del enlace <span aria-hidden="true">*</span></label>
-        <input id="event-slug" formControlName="slugUrl" type="text" required minlength="3" maxlength="50" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="nombre-de-tu-evento" (input)="onSlugInput()" (blur)="normalizeSlug()" [attr.aria-invalid]="fieldError('slugUrl') ? 'true' : null" aria-describedby="event-slug-help event-slug-error" class="min-h-11 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
-        <p id="event-slug-help" class="mt-2 text-xs leading-5 text-muted-foreground">Lo generamos a partir del nombre. Puedes editarlo: entre 3 y 50 caracteres, con letras sin acentos, números y guiones.</p>
-        <p id="event-slug-error" aria-live="polite" class="mt-1 text-sm font-medium">{{ fieldError('slugUrl') }}</p>
+        }
       </section>
-
-      <aside class="flex gap-3 rounded-sm border border-primary/50 bg-primary/10 p-5" aria-label="Condiciones de creación">
-        <svg lucideInfo aria-hidden="true" class="mt-0.5 size-5 shrink-0"></svg>
-        <div class="text-sm leading-6">
-          <p class="font-semibold">Antes de crear tu evento</p>
-          <p class="mt-1">Si tienes un derecho de uso comprado disponible, se utilizará automáticamente el más antiguo. El cupo y la vigencia dependerán de ese derecho.</p>
-          <p class="mt-2">Si no tienes uno disponible, se creará una demo para 50 personas durante 3 días, siempre que no tengas otra demo activa y vigente.</p>
-        </div>
-      </aside>
-
-      @if (submitError()) {
-        <div role="alert" class="rounded-sm border border-border bg-secondary/40 p-5 text-sm leading-6">
-          <p>{{ submitError() }}</p>
-          <a routerLink="/panel" class="mt-2 inline-flex min-h-9 items-center font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Consultar mis eventos</a>
-        </div>
-      }
-      @if (!created()) {
-        <button type="submit" [disabled]="isSubmitting() || loadingTypes() || !!catalogError() || types().length === 0" class="min-h-11 w-full rounded-sm bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
-          {{ isSubmitting() ? 'Creando evento…' : 'Crear evento' }}
-        </button>
-      }
-      @if (isSubmitting()) {
-        <p role="status" class="text-sm text-muted-foreground">Estamos creando tu evento. Espera un momento.</p>
-      }
-    </fieldset>
-  </form>
-
-  <aside class="min-w-0 self-start lg:top-24 [@media(min-width:64rem)_and_(min-height:48rem)]:sticky" aria-labelledby="event-preview-title">
-    <h2 id="event-preview-title" class="mb-5 text-sm font-semibold">Tu invitación empieza aquí</h2>
-    <div class="relative mx-auto w-full max-w-sm px-3 pb-4 pt-3 sm:px-5">
-      <div aria-hidden="true" class="absolute inset-x-5 bottom-1 top-6 rotate-[3deg] rounded-sm border border-accent/60 bg-accent/35"></div>
-      <div class="relative flex min-h-[27rem] min-w-0 flex-col items-center rounded-sm border border-border border-t-4 border-t-primary bg-card px-6 py-9 text-center sm:px-8">
-        <span aria-hidden="true" class="grid size-9 place-items-center rounded-full border border-primary/60 text-sm font-semibold">i</span>
-        <p class="mt-8 max-w-full break-words text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">{{ selectedTypeName() }}</p>
-        <div aria-hidden="true" class="my-5 h-px w-10 bg-primary"></div>
-        <p class="max-w-full break-words text-3xl font-medium leading-tight tracking-tight text-foreground sm:text-4xl">{{ form.controls.name.value.trim() || 'Nombre de tu evento' }}</p>
-        <p class="mt-5 text-sm leading-6 text-muted-foreground">Una ocasión para celebrar.</p>
-        <div aria-hidden="true" class="mt-auto flex items-center gap-2 pt-10">
-          <span class="size-1.5 rounded-full bg-primary"></span>
-          <span class="size-1.5 rounded-full bg-secondary"></span>
-          <span class="size-1.5 rounded-full bg-accent"></span>
-        </div>
-      </div>
-    </div>
-    @if (form.controls.slugUrl.value) {
-      <p class="mx-auto mt-5 max-w-sm break-all text-center text-xs leading-5 text-muted-foreground">Identificador: <span class="font-medium text-foreground">{{ form.controls.slugUrl.value }}</span></p>
     }
-    <p class="mx-auto mt-3 max-w-sm text-center text-xs leading-5 text-muted-foreground">Representación orientativa; no es el diseño final de tu invitación.</p>
-  </aside>
-</div>
+  } @else if (screen() === 'edit') {
+    <div class="grid min-w-0 items-start gap-y-6 lg:grid-cols-[1.1fr_0.9fr] lg:gap-x-10 xl:gap-x-16">
+      <form id="draft-form" [formGroup]="form" (ngSubmit)="submit()" class="min-w-0" novalidate>
+        <fieldset [disabled]="busy() || reloadRequired()" class="min-w-0 space-y-6 disabled:opacity-70">
+          <legend class="sr-only">Datos del borrador</legend>
+          <section class="rounded-sm border border-border bg-card p-5 sm:p-7" aria-labelledby="plan-title">
+            <div class="mb-5 flex items-center gap-3">
+              <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-sm bg-primary/20 text-sm font-semibold">1</span>
+              <h2 id="plan-title" class="text-base font-semibold">Elige cómo quieres empezar</h2>
+            </div>
+            @if (!mode()) {
+              <p class="mb-4 text-sm leading-6 text-muted-foreground">Elige una modalidad para continuar. El borrador conserva el plan base y la modalidad se recuerda en esta pestaña.</p>
+            }
+            <div class="grid gap-3 sm:grid-cols-2" role="group" aria-label="Modalidad del evento">
+              <button type="button" (click)="chooseMode('DEMO')" [attr.aria-pressed]="mode() === 'DEMO'"
+                class="min-h-11 rounded-sm border border-border px-4 text-sm font-semibold hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                Probar demo
+              </button>
+              <button type="button" (click)="chooseMode('PLAN')" [attr.aria-pressed]="mode() === 'PLAN'"
+                class="min-h-11 rounded-sm border border-border px-4 text-sm font-semibold hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                Usar un plan
+              </button>
+            </div>
+            @if (mode()) {
+              <label for="draft-plan" class="mb-2 mt-5 block text-sm font-medium">{{ mode() === 'DEMO' ? 'Plan base de la demo' : 'Plan del evento' }}</label>
+              <select id="draft-plan" #planPicker (change)="choosePlan(planPicker.value)" aria-describedby="plan-hint"
+                class="min-h-11 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                <option value="" [selected]="!selectedPlan()">Selecciona un plan</option>
+                @for (plan of options(); track plan.code) {
+                  <option [value]="plan.code" [selected]="plan.code === planCode()">{{ plan.name }}{{ plan.active ? '' : ' (inactivo)' }}</option>
+                }
+              </select>
+              <p id="plan-hint" class="mt-2 text-xs leading-5 text-muted-foreground">
+                @if (options().length === 0) {
+                  No hay planes disponibles para esta modalidad.
+                } @else if (mode() === 'DEMO') {
+                  El plan base sirve para elegir diseños compatibles. El cupo y la duración corresponden a la demo.
+                } @else {
+                  El plan se puede cambiar antes de publicar. Guardar el borrador no reserva un derecho.
+                }
+              </p>
+            }
+            @if (acquired() && mode() !== 'DEMO' && !selectedPlan()) {
+              <p class="mt-4 text-sm leading-6" role="status">
+                @if (acquiredCode()) {
+                  Ya tienes un derecho para {{ acquired()?.plan?.name || acquiredCode() }}. Selecciona ese plan para conservar sus condiciones.
+                } @else {
+                  Tienes un derecho pendiente de identificar. Puedes preparar el borrador y aclararlo antes de publicar.
+                }
+              </p>
+            }
+            @if (conflict()) {
+              <div class="mt-5 rounded-sm border border-accent/70 bg-accent/25 p-4 text-sm leading-6" role="status">
+                @if (match() === 'DIFFERENT_PLAN') {
+                  <p>Ya tienes un derecho para {{ acquired()?.plan?.name || acquiredCode() }}. Para usarlo debes elegir ese plan. Mientras siga disponible, no podrás comprar el plan elegido.</p>
+                } @else {
+                  <p>Hay un derecho disponible cuyas condiciones o plan no pudimos confirmar. Deberás aclararlo antes de comprar o publicar con ese derecho.</p>
+                }
+                @if (acquiredCode() && acquiredCode() !== planCode()) {
+                  <button type="button" (click)="choosePlan(acquiredCode()!)" class="mt-3 min-h-10 rounded-sm border border-border bg-card px-4 font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                    Usar mi plan adquirido
+                  </button>
+                }
+                <label class="mt-3 flex min-h-10 cursor-pointer items-center gap-2">
+                  <input type="checkbox" [checked]="keepingConflict()" (change)="keepingConflict.set(!keepingConflict())" class="size-4 accent-primary" />
+                  Conservar el plan elegido en el borrador
+                </label>
+              </div>
+            }
+          </section>
+
+          <section class="rounded-sm border border-border bg-card p-5 sm:p-7" aria-labelledby="event-data-title">
+            <div class="mb-6 flex items-center gap-3">
+              <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-sm bg-accent/40 text-sm font-semibold">2</span>
+              <div>
+                <h2 id="event-data-title" class="text-base font-semibold">Datos del evento</h2>
+                <p class="mt-1 text-sm text-muted-foreground">Opcionales. Puedes completarlos al retomar el borrador.</p>
+              </div>
+            </div>
+            <div class="space-y-5">
+              <div>
+                <label for="event-name" class="mb-2 block text-sm font-medium">Nombre del evento</label>
+                <input id="event-name" formControlName="name" type="text" minlength="3" maxlength="100" autocomplete="off" placeholder="Nombre de tu evento" (input)="onNameInput()" (blur)="trimName()" [attr.aria-invalid]="fieldError('name') ? 'true' : null" aria-describedby="event-name-help event-name-error" class="min-h-11 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
+                <p id="event-name-help" class="mt-2 text-xs leading-5 text-muted-foreground">Entre 3 y 100 caracteres si lo escribes.</p>
+                <p id="event-name-error" aria-live="polite" class="mt-1 text-sm font-medium">{{ fieldError('name') }}</p>
+              </div>
+              <div>
+                <label for="event-type" class="mb-2 block text-sm font-medium">Tipo de evento</label>
+                <select id="event-type" formControlName="invitationTypeId" (change)="removeTemplate.set(false)" [attr.aria-invalid]="fieldError('invitationTypeId') ? 'true' : null" aria-describedby="event-type-status event-type-error" class="min-h-11 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  <option [ngValue]="null">Selecciona un tipo</option>
+                  @if (hasUnavailableType) {
+                    <option [ngValue]="draft()?.invitationTypeId">Tipo guardado (inactivo)</option>
+                  }
+                  @for (type of types(); track type.invitationTypeId) {
+                    <option [ngValue]="type.invitationTypeId">{{ type.name }}</option>
+                  }
+                </select>
+                <p id="event-type-status" class="mt-2 text-xs leading-5 text-muted-foreground">
+                  {{ types().length ? 'Selecciona la categoría que mejor describa tu evento.' : 'No hay tipos activos. Puedes continuar sin elegir uno.' }}
+                </p>
+                <p id="event-type-error" aria-live="polite" class="mt-1 text-sm font-medium">{{ fieldError('invitationTypeId') }}</p>
+              </div>
+              <div>
+                <label for="event-slug" class="mb-2 block text-sm font-medium">Identificador del enlace</label>
+                <input id="event-slug" formControlName="slugUrl" type="text" minlength="3" maxlength="50" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="nombre-de-tu-evento" (input)="onSlugInput()" (blur)="normalizeSlug()" [attr.aria-invalid]="fieldError('slugUrl') ? 'true' : null" aria-describedby="event-slug-help event-slug-error" class="min-h-11 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
+                <p id="event-slug-help" class="mt-2 text-xs leading-5 text-muted-foreground">Entre 3 y 50 caracteres. Usa letras sin acentos, números y guiones.</p>
+                <p id="event-slug-error" aria-live="polite" class="mt-1 text-sm font-medium">{{ fieldError('slugUrl') }}</p>
+              </div>
+            </div>
+          </section>
+
+          @if (draft()?.template; as template) {
+            <section class="rounded-sm border border-border bg-card p-5 text-sm leading-6">
+              <h2 class="font-semibold">Plantilla guardada: {{ template.name }}</h2>
+              @if (templateAffected()) {
+                <p class="mt-2">Al guardar se comprobará si tu plantilla es compatible con los cambios. Si no lo es, puedes recuperar el plan y el tipo anteriores o confirmar que quieres quitarla.</p>
+                <button type="button" (click)="restoreTemplateSelection()" class="mt-2 min-h-10 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  Recuperar el plan y el tipo guardados
+                </button>
+                <label class="mt-3 flex min-h-10 cursor-pointer items-start gap-3">
+                  <input type="checkbox" [checked]="removeTemplate()" (change)="removeTemplate.set(!removeTemplate())" class="mt-1 size-4 shrink-0 accent-primary" />
+                  Quitar esta plantilla al guardar y conservar mi configuración.
+                </label>
+              }
+            </section>
+          }
+        </fieldset>
+      </form>
+
+      <aside class="min-w-0 self-start lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:row-span-2" aria-labelledby="event-preview-title">
+        <h2 id="event-preview-title" class="mb-5 text-sm font-semibold">Tu invitación empieza aquí</h2>
+        <div class="relative mx-auto w-full max-w-sm px-3 pb-4 pt-3 sm:px-5">
+          <div aria-hidden="true" class="absolute inset-x-5 bottom-1 top-6 rotate-3 rounded-sm border border-accent/60 bg-accent/35"></div>
+          <div class="relative flex min-h-72 flex-col items-center justify-center rounded-sm border border-border border-t-4 border-t-primary bg-card px-6 py-9 text-center sm:px-8">
+            <p class="max-w-full break-words text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">{{ selectedTypeName() }}</p>
+            <div aria-hidden="true" class="my-5 h-px w-10 bg-accent"></div>
+            <p class="max-w-full break-words text-3xl font-medium leading-tight tracking-tight text-foreground sm:text-4xl">{{ form.controls.name.value.trim() || 'Nombre de tu evento' }}</p>
+            @if (form.controls.slugUrl.value) {
+              <p class="mt-4 max-w-full break-all text-xs leading-5 text-muted-foreground">Identificador: {{ form.controls.slugUrl.value }}</p>
+            }
+          </div>
+        </div>
+        <section class="mx-auto mt-7 max-w-sm rounded-sm border border-border bg-card p-5 text-sm leading-6" aria-live="polite">
+          <div class="flex items-center gap-2">
+            <svg lucideInfo aria-hidden="true" class="size-4 shrink-0"></svg>
+            <h3 class="font-semibold">{{ mode() === 'DEMO' ? 'Demo' : selectedPlan()?.name || 'Tu selección' }}</h3>
+          </div>
+          @if (capabilities(); as limits) {
+            <p class="mt-2">Hasta {{ limits.maxPeople }} personas · {{ limits.durationDays }} días de vigencia al publicar.</p>
+          }
+          @if (mode() === 'DEMO') {
+            <p class="mt-2">Base visual: {{ selectedPlan()?.name || 'Por elegir' }}.</p>
+            @if (context()?.demo.eligible) {
+              <p class="mt-2">Puedes probar la demo sin utilizar tu derecho de uso, incluso si ya lo tienes.</p>
+            } @else {
+              <p class="mt-2">{{ context()?.demo.blockedReason === 'ACTIVE_DEMO_EXISTS' ? 'Ya tienes una demo activa.' : 'La demo aún no está habilitada para tu cuenta.' }} Puedes guardar el borrador y publicar la demo cuando seas elegible.</p>
+            }
+          } @else if (mode() === 'PLAN' && selectedPlan()) {
+            @if (match() === 'SAME_PLAN') {
+              <p class="mt-2">Ya tienes un derecho para este plan. Se conservan el cupo y la duración de tu compra aunque el plan esté inactivo.</p>
+            } @else if (!selectedPlan()?.active) {
+              <p class="mt-2">Este plan ya no está en venta. Puedes conservarlo en el borrador y cambiarlo antes de publicar.</p>
+            } @else if (match() === 'NO_ENTITLEMENT') {
+              <p class="mt-2">Este plan requiere una compra cuando decidas publicar. Puedes guardar y cambiar el plan antes.</p>
+            } @else {
+              <p class="mt-2">Tu derecho disponible se conserva mientras preparas este borrador.</p>
+            }
+          } @else {
+            <p class="mt-2">Elige una modalidad y su plan base para ver las condiciones.</p>
+          }
+        </section>
+      </aside>
+      <button type="submit" form="draft-form" [disabled]="busy() || reloadRequired() || !mode() || !selectedPlan() || (conflict() && !keepingConflict())" class="min-h-11 w-full justify-self-start rounded-sm bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto lg:col-start-1">
+        {{ busy() ? 'Guardando…' : 'Guardar borrador' }}
+      </button>
+    </div>
+  }
+
+  @if (error()) {
+    <div role="alert" class="mt-6 max-w-2xl rounded-sm border border-border bg-secondary/40 p-5 text-sm leading-6">
+      <p>{{ error() }}</p>
+      @if (reloadRequired()) {
+        <p class="mt-2">Al recuperar la última versión se reemplazarán los cambios locales sin guardar.</p>
+        <button type="button" (click)="load()" class="mt-2 min-h-10 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Recuperar estado actual</button>
+      }
+    </div>
+  }
+}

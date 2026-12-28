@@ -1,10 +1,13 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../environments/environment';
 import { AuthService } from './auth.service';
 import type {
-  InvitationCreateDTO,
+  DraftCheckoutReadDTO,
+  DraftCreateDTO,
+  DraftReadDTO,
+  DraftUpdateDTO,
   InvitationCreationContextReadDTO,
   InvitationReadDTO,
   InvitationTypeReadDTO,
@@ -62,14 +65,49 @@ export class InvitationService {
     );
   }
 
-  async createInvitation(invitation: InvitationCreateDTO): Promise<InvitationReadDTO> {
-    const session = await this.auth.getSession();
-    if (!session) throw new Error('Se requiere una sesión activa para crear un evento.');
+  async getCurrentDraft(): Promise<DraftReadDTO | null> {
+    const headers = await this.draftHeaders();
+    try {
+      return await firstValueFrom(
+        this.http.get<DraftReadDTO>(new URL('/api/draft/current', environment.apiBase).toString(), { headers }),
+      );
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 404) return null;
+      throw error;
+    }
+  }
 
+  async getCurrentCheckout(): Promise<DraftCheckoutReadDTO | null> {
+    const headers = await this.draftHeaders();
     return firstValueFrom(
-      this.http.post<InvitationReadDTO>(new URL('/invitation', environment.apiBase).toString(), invitation, {
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      }),
+      this.http.get<DraftCheckoutReadDTO | null>(new URL('/api/draft/checkout/current', environment.apiBase).toString(), { headers }),
     );
+  }
+
+  async createDraft(draft: DraftCreateDTO): Promise<DraftReadDTO> {
+    const headers = await this.draftHeaders();
+    return firstValueFrom(
+      this.http.post<DraftReadDTO>(new URL('/api/draft', environment.apiBase).toString(), draft, { headers }),
+    );
+  }
+
+  async updateDraft(draft: DraftUpdateDTO): Promise<DraftReadDTO> {
+    const headers = await this.draftHeaders();
+    return firstValueFrom(
+      this.http.put<DraftReadDTO>(new URL('/api/draft/current', environment.apiBase).toString(), draft, { headers }),
+    );
+  }
+
+  async discardDraft(draftId: string): Promise<void> {
+    const headers = await this.draftHeaders();
+    return firstValueFrom(
+      this.http.delete<void>(new URL('/api/draft/current', environment.apiBase).toString(), { headers, params: { draftId } }),
+    );
+  }
+
+  private async draftHeaders(): Promise<{ Authorization: string }> {
+    const session = await this.auth.getSession();
+    if (!session) throw new Error('Se requiere una sesión activa para consultar el borrador.');
+    return { Authorization: `Bearer ${session.access_token}` };
   }
 }

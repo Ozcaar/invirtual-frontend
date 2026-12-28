@@ -3,6 +3,10 @@ export type PlanSelection = 'DEMO' | 'INVITATION_BASIC' | 'INVITATION_PREMIUM';
 export interface PlanReadDTO {
   code: string;
   name: string;
+  maxPeople: number;
+  durationDays: number;
+  description: string | null;
+  features: string[];
 }
 
 export interface InvitationCreationContextReadDTO {
@@ -17,10 +21,40 @@ export interface InvitationCreationContextReadDTO {
   };
 }
 
-export interface InvitationCreateDTO {
-  name: string;
-  invitationTypeId: number;
-  slugUrl: string;
+export interface DraftCreateDTO {
+  planCode: string;
+  name?: string | null;
+  invitationTypeId?: number | null;
+  slugUrl?: string | null;
+}
+
+export interface DraftUpdateDTO extends DraftCreateDTO {
+  id: string;
+  version: number;
+  templateId: string | null;
+  schemaVersion: number;
+  configuration: Record<string, unknown>;
+}
+
+export interface DraftReadDTO {
+  id: string;
+  version: number;
+  plan: { id: string; code: string; name: string; active: boolean };
+  name: string | null;
+  invitationTypeId: number | null;
+  template: { id: string; name: string; active: boolean } | null;
+  slugUrl: string | null;
+  schemaVersion: number;
+  configuration: Record<string, unknown>;
+  entitlementPlanMatch: 'NO_ENTITLEMENT' | 'SAME_PLAN' | 'DIFFERENT_PLAN' | 'UNKNOWN_PLAN';
+  updatedAt: string;
+}
+
+export interface DraftCheckoutReadDTO {
+  draftId: string;
+  status: 'CREATING' | 'OPEN' | 'PAID_PENDING' | 'EXPIRED' | 'CANCELLED' | 'FAILED' | 'FULFILLED' | 'RESOLVED';
+  fulfillmentStatus: 'PENDING' | 'FULFILLED' | 'REQUIRES_REVIEW' | 'RESOLVED' | null;
+  invitationUuid: string | null;
 }
 
 export interface InvitationTypeReadDTO {
