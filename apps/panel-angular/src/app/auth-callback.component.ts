@@ -1,6 +1,6 @@
 import { isDevMode, Component, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService } from './auth.service';
+import { AuthService, checkoutAttempt } from './auth.service';
 
 @Component({
   selector: 'app-auth-callback',
@@ -51,6 +51,8 @@ export class AuthCallbackComponent implements OnInit {
       const plan = this.auth.takePendingPlan();
       if (plan) {
         await this.router.navigate(['/panel'], { queryParams: { plan }, replaceUrl: true });
+      } else if (checkoutAttempt()) {
+        await this.router.navigateByUrl('/panel/eventos/nuevo', { replaceUrl: true });
       } else {
         await this.router.navigateByUrl('/panel');
       }

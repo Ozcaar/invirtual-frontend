@@ -1,0 +1,120 @@
+@let current = attempt();
+@let saved = draft();
+@if (published()) {
+  <section class="max-w-2xl rounded-sm border border-border border-t-4 border-t-primary bg-card p-6 sm:p-8" role="status">
+    <h1 class="text-2xl font-semibold tracking-tight">Evento publicado</h1>
+    <p class="mt-3 text-sm leading-6">Tu evento ya está registrado en el panel. El enlace público aún no está disponible.</p>
+    @if (listError()) {
+      <p class="mt-4 text-sm">La publicación está confirmada. Aún no pudimos localizar el evento en el listado.</p>
+      <button type="button" (click)="refreshList()" [disabled]="busy()" class="mt-2 min-h-11 text-sm font-semibold underline underline-offset-4">Actualizar listado</button>
+    }
+    <a routerLink="/panel" class="mt-6 inline-flex min-h-11 items-center rounded-sm bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Volver al inicio</a>
+  </section>
+} @else if (current) {
+  <section class="max-w-2xl rounded-sm border border-border border-t-4 border-t-primary bg-card p-6 sm:p-8">
+    <h1 class="text-2xl font-semibold tracking-tight">Estado de tu compra</h1>
+    <p role="status" class="mt-4 text-sm leading-6">{{ statusText() }}</p>
+    <p class="mt-3 break-all text-xs leading-5 text-muted-foreground">Referencia: {{ current.attemptId }}</p>
+    @if (!finished()) {
+      <p class="mt-3 text-sm leading-6 text-muted-foreground">El borrador queda protegido mientras se confirma el resultado.</p>
+    }
+    <fieldset [disabled]="busy()" class="mt-6 flex min-w-0 flex-wrap gap-3 text-sm font-semibold disabled:opacity-60">
+      @if (finished()) {
+        <button type="button" (click)="resumeDraft.emit()" class="min-h-11 rounded-sm bg-primary px-5 text-primary-foreground hover:bg-primary/85">Recuperar estado del borrador</button>
+      } @else if (cancelling()) {
+        <legend class="mb-3 text-base">¿Cancelar esta sesión de pago?</legend>
+        <p class="w-full font-normal leading-6">Si el intento se está creando, el servidor puede completar la creación de la sesión para cancelarla. Espera a que Stripe confirme el cierre antes de editar.</p>
+        <button type="button" (click)="cancelling.set(false)" class="min-h-11 rounded-sm border border-border px-4 hover:bg-muted">Conservar sesión</button>
+        <button type="button" (click)="cancel(current)" class="min-h-11 rounded-sm bg-foreground px-4 text-background">Confirmar cancelación</button>
+      } @else {
+        @if (actionable() && testCheckout) {
+          @if (current.status === 'CREATING') {
+            <button type="button" (click)="recover(current)" class="min-h-11 rounded-sm bg-primary px-5 text-primary-foreground hover:bg-primary/85">Recuperar el mismo intento</button>
+          } @else if (current.checkoutUrl) {
+            <button type="button" (click)="continuePayment()" class="min-h-11 rounded-sm bg-primary px-5 text-primary-foreground hover:bg-primary/85">Continuar en Stripe</button>
+          }
+          <button type="button" (click)="cancelling.set(true)" class="min-h-11 rounded-sm border border-border px-4 hover:bg-muted">Cancelar sesión</button>
+        }
+        <button type="button" (click)="refresh()" class="min-h-11 rounded-sm border border-border px-4 hover:bg-muted">Actualizar estado</button>
+      }
+    </fieldset>
+    <a routerLink="/panel" class="mt-5 inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4">Ver mis eventos</a>
+  </section>
+} @else if (saved) {
+  <button type="button" [disabled]="busy() || needsRefresh()" (click)="back.emit()" class="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-60">
+    <svg lucideArrowLeft aria-hidden="true" class="size-4"></svg>
+    Volver al borrador
+  </button>
+  <h1 class="mb-7 mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">Revisar y publicar</h1>
+
+  <div class="grid min-w-0 items-start gap-6 lg:grid-cols-[0.85fr_1.15fr] lg:gap-9">
+    <section class="min-w-0 rounded-sm border border-border border-t-4 border-t-primary bg-card p-6">
+      <h2 class="break-words text-xl font-semibold">{{ saved.name || 'Evento sin nombre' }}</h2>
+      <dl class="mt-4 space-y-3 text-sm leading-6">
+        <div><dt class="text-muted-foreground">Tipo de evento</dt><dd>{{ typeName() || 'Por elegir' }}</dd></div>
+        <div><dt class="text-muted-foreground">Identificador del enlace</dt><dd class="break-all">{{ saved.slugUrl || 'Por definir' }}</dd></div>
+        <div><dt class="text-muted-foreground">Plan</dt><dd>{{ saved.plan.name }}{{ saved.plan.active ? '' : ' (inactivo)' }}</dd></div>
+        <div><dt class="text-muted-foreground">Plantilla</dt><dd class="break-words">{{ saved.template?.name || 'Por elegir' }}</dd></div>
+      </dl>
+      @if (requirements().length) {
+        <ul class="mt-5 list-disc space-y-1 rounded-sm bg-secondary/50 p-4 pl-8 text-sm leading-6">
+          @for (issue of requirements(); track issue) { <li>{{ issue }}</li> }
+        </ul>
+      }
+      <div class="mt-5 flex flex-wrap gap-x-5 text-sm font-semibold">
+        <button type="button" [disabled]="busy() || needsRefresh()" (click)="edit.emit()" class="min-h-11 underline underline-offset-4 disabled:opacity-50">Editar datos</button>
+        <button type="button" [disabled]="busy() || needsRefresh()" (click)="gallery.emit(saved)" class="min-h-11 underline underline-offset-4 disabled:opacity-50">{{ saved.template ? 'Cambiar plantilla' : 'Elegir plantilla' }}</button>
+      </div>
+    </section>
+    <fieldset [disabled]="busy() || needsRefresh()" class="min-w-0 rounded-sm border border-border bg-card p-6 sm:p-7">
+      <legend class="sr-only">Modalidad de publicación</legend>
+      <h2 class="text-lg font-semibold">¿Cómo quieres publicar?</h2>
+      <div class="mt-5 grid gap-3 text-sm font-medium sm:grid-cols-2">
+        <label class="flex min-h-12 cursor-pointer items-center gap-3 rounded-sm border border-border px-4 has-checked:border-foreground has-checked:bg-primary/15">
+          <input type="radio" name="mode" [checked]="initialMode() === 'DEMO'" (change)="choose('DEMO')" class="accent-foreground" /> Demo
+        </label>
+        <label class="flex min-h-12 cursor-pointer items-center gap-3 rounded-sm border border-border px-4 has-checked:border-foreground has-checked:bg-primary/15">
+          <input type="radio" name="mode" [checked]="initialMode() === 'PLAN'" (change)="choose('PLAN')" class="accent-foreground" /> Plan de pago
+        </label>
+      </div>
+      <div class="mt-5 space-y-3 text-sm leading-6" aria-live="polite">
+        @if (restriction()) {
+          <p class="rounded-sm bg-accent/25 p-4">{{ restriction() }}</p>
+        } @else {
+          @if (limits(); as capacity) {
+            <p class="text-lg font-semibold">Hasta {{ capacity.maxPeople }} personas · {{ capacity.durationDays }} días</p>
+          }
+          @if (initialMode() === 'DEMO') {
+            <p>La demo inicia su vigencia al publicar. Conservarás cualquier derecho de uso disponible.</p>
+          } @else if (purchase()) {
+            <p>Stripe mostrará el total y la moneda antes de confirmar. Al completar la compra, incluso con un descuento total autorizado, se solicitará la publicación del evento.</p>
+            <label for="promo" class="block font-medium">Código promocional (opcional)</label>
+            <input id="promo" type="text" maxlength="60" autocomplete="off" #code [value]="promo()" (input)="promo.set(code.value)"
+              class="min-h-11 w-full rounded-sm border border-input bg-background px-3 focus-visible:outline-2 focus-visible:outline-ring" />
+          } @else {
+            <p>Al publicar se consumirá tu derecho disponible para {{ saved.plan.name }} y comenzará la vigencia del evento.</p>
+          }
+        }
+      </div>
+      <p class="mt-5 text-sm leading-6 text-muted-foreground">En esta etapa podrás comprobar la publicación desde el panel. La vista pública estará disponible más adelante.</p>
+      <button type="button" (click)="submit()" [disabled]="!!restriction() || busy() || needsRefresh() || requirements().length > 0"
+        class="mt-6 min-h-12 w-full rounded-sm bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50">
+        {{ busy() ? 'Consultando…' : purchase() ? 'Continuar a Stripe' : !initialMode() ? 'Elige la modalidad' : initialMode() === 'DEMO' ? 'Publicar demo' : 'Publicar con mi derecho' }}
+      </button>
+    </fieldset>
+  </div>
+}
+
+@if (error()) {
+  <div role="alert" class="mt-5 max-w-2xl rounded-sm border border-border bg-card p-5 text-sm leading-6">
+    <p>{{ error() }}</p>
+    @if (!busy() && !attempt()) {
+      @if (retry(); as request) {
+        <button type="button" (click)="publish(request)" class="mt-3 min-h-11 font-semibold underline underline-offset-4">Consultar resultado de publicación</button>
+      } @else if (needsRefresh()) {
+        <button type="button" (click)="reload.emit()" class="mt-3 min-h-11 font-semibold underline underline-offset-4">Recuperar estado actual</button>
+      }
+      <a routerLink="/panel" class="ml-4 inline-flex min-h-11 items-center underline underline-offset-4">Consultar mis eventos</a>
+    }
+  </div>
+}

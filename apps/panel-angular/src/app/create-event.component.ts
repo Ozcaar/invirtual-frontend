@@ -4,7 +4,8 @@ import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideArrowLeft, LucideInfo } from '@lucide/angular';
-import { readPlanSelection } from './auth.service';
+import { attemptUuid, checkoutAttempt, readPlanSelection } from './auth.service';
+import { DraftPublicationComponent } from './draft-publication.component';
 import { InvitationService } from './invitation.service';
 import { TemplateGalleryComponent } from './template-gallery.component';
 import type {
@@ -15,7 +16,7 @@ import type {
 @Component({
   selector: 'app-create-event',
   standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, LucideArrowLeft, LucideInfo, TemplateGalleryComponent],
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, LucideArrowLeft, LucideInfo, TemplateGalleryComponent, DraftPublicationComponent],
   templateUrl: './create-event.component.html',
 })
 export class CreateEventComponent implements OnInit {
@@ -24,7 +25,8 @@ export class CreateEventComponent implements OnInit {
     invitationTypeId: new FormControl<number | null>(null),
     slugUrl: new FormControl('', { nonNullable: true, validators: [Validators.minLength(3), Validators.maxLength(50), Validators.pattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)] }),
   });
-  protected readonly screen = signal<'loading' | 'error' | 'checkout' | 'recover' | 'edit' | 'saved'>('loading');
+  protected readonly screen = signal<'loading' | 'error' | 'checkout' | 'review' | 'recover' | 'edit' | 'saved'>('loading');
+  private attemptId: string | null = null;
   protected readonly draft = signal<DraftReadDTO | null>(null);
   protected readonly checkout = signal<DraftCheckoutReadDTO | null>(null);
   protected readonly context = signal<InvitationCreationContextReadDTO | null>(null);
@@ -99,7 +101,11 @@ export class CreateEventComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.selection) {
+    const returned = this.route.snapshot.queryParamMap.get('attemptId');
+    this.attemptId = returned && attemptUuid.test(returned) ? returned : checkoutAttempt();
+    if (returned) {
+      void this.router.navigate(['/panel/eventos/nuevo'], { replaceUrl: true });
+    } else if (this.selection) {
       void this.router.navigate([], {
         relativeTo: this.route, queryParams: { plan: null }, queryParamsHandling: 'merge', replaceUrl: true,
       });
@@ -108,6 +114,9 @@ export class CreateEventComponent implements OnInit {
   }
 
   protected async load(): Promise<void> {
+    this.attemptId ??= checkoutAttempt();
+    this.checkout.set(null);
+    this.galleryOpen.set(false);
     this.screen.set('loading');
     this.error.set('');
     this.reloadRequired.set(false);
@@ -115,15 +124,26 @@ export class CreateEventComponent implements OnInit {
     this.notice.set('');
     try {
       // Checkout can finish publication and delete the draft while refreshing its status.
-      const checkout = await this.invitations.getCurrentCheckout();
-      const draft = await this.invitations.getCurrentDraft();
-      this.draft.set(draft);
-      if (checkout && this.blocksChanges(checkout)) {
+      let checkout = await this.invitations.getCurrentCheckout();
+      const returning = !!this.attemptId;
+      if (this.attemptId && !checkout) {
+        try {
+          checkout = await this.invitations.getCheckout(this.attemptId);
+        } catch (error) {
+          if (!(error instanceof HttpErrorResponse && error.status === 404)) throw error;
+          this.notice.set('No encontramos esa compra en tu cuenta. Consulta tus eventos antes de volver a intentarlo.');
+          this.clearAttempt();
+        }
+      }
+      if (checkout) {
+        this.attemptId = checkout.attemptId;
+        checkoutAttempt(checkout.attemptId);
         this.checkout.set(checkout);
         this.screen.set('checkout');
         return;
       }
-      this.checkout.set(null);
+      const draft = await this.invitations.getCurrentDraft();
+      this.draft.set(draft);
       const [context, plans, types] = await Promise.all([
         this.invitations.getCreationContext(), this.invitations.getActivePlans(), this.invitations.getInvitationTypes(),
       ]);
@@ -133,7 +153,9 @@ export class CreateEventComponent implements OnInit {
       if (draft) {
         this.screen.set('recover');
       } else {
+        this.busy.set(false);
         this.edit();
+        if (returning && !this.notice()) this.notice.set('No encontramos el borrador. Consulta tus eventos antes de crear otro.');
       }
     } catch (error) {
       this.error.set(this.errorText(error, 'No pudimos consultar el borrador y sus condiciones. Inténtalo de nuevo.'));
@@ -141,19 +163,34 @@ export class CreateEventComponent implements OnInit {
     }
   }
 
-  private blocksChanges(checkout: DraftCheckoutReadDTO): boolean {
-    return checkout.fulfillmentStatus === 'REQUIRES_REVIEW' || checkout.fulfillmentStatus === 'PENDING'
-      || !['CANCELLED', 'EXPIRED', 'FAILED', 'RESOLVED'].includes(checkout.status);
+  private clearAttempt(): void {
+    this.attemptId = null;
+    checkoutAttempt(null);
   }
 
-  protected checkoutMessage(checkout: DraftCheckoutReadDTO): string {
-    if (checkout.fulfillmentStatus === 'REQUIRES_REVIEW') return 'Tu compra requiere revisión. Contacta con soporte antes de hacer cambios.';
-    if (checkout.status === 'FULFILLED' && checkout.fulfillmentStatus === 'FULFILLED' && checkout.invitationUuid) {
-      return 'Tu evento ya está publicado. Puedes consultarlo en el panel.';
+  protected async returnToDraft(): Promise<void> {
+    this.clearAttempt();
+    await this.load();
+  }
+
+  protected async review(saved: DraftReadDTO): Promise<void> {
+    if (this.busy() || this.reloadRequired() || this.checkout()) return;
+    this.busy.set(true);
+    const mode = this.savedMode(saved);
+    try {
+      await this.load();
+      const current = this.draft();
+      if (this.screen() === 'checkout' || this.screen() === 'error') return;
+      if (!current || saved.id !== current.id || saved.version !== current.version) {
+        this.notice.set('El borrador cambió. Revisa el estado actual y tus eventos antes de publicar.');
+        return;
+      }
+      this.mode.set(mode);
+      this.planCode.set(current.plan.code);
+      this.screen.set('review');
+    } finally {
+      this.busy.set(false);
     }
-    if (checkout.status === 'PAID_PENDING') return 'Recibimos tu compra. Estamos confirmando la entrega de tu invitación.';
-    if (checkout.status === 'OPEN') return 'Hay una sesión de pago abierta. El borrador permanecerá protegido hasta que se resuelva.';
-    return 'Hay una compra en proceso. Espera la confirmación antes de modificar o descartar tu borrador.';
   }
 
   protected selectionName(): string {
@@ -308,6 +345,11 @@ export class CreateEventComponent implements OnInit {
     }
   }
 
+  protected readonly publicationType = computed(() => {
+    const typeId = this.draft()?.invitationTypeId;
+    return this.types().find(type => type.invitationTypeId === typeId)?.name ?? null;
+  });
+
   protected savedTypeName(draft: DraftReadDTO): string {
     if (draft.invitationTypeId === null) return 'Tipo por elegir';
     return this.types().find(type => type.invitationTypeId === draft.invitationTypeId)?.name ?? 'Tipo guardado';
@@ -315,6 +357,7 @@ export class CreateEventComponent implements OnInit {
 
   protected openGallery(draft: DraftReadDTO): void {
     this.mode.set(this.savedMode(draft));
+    if (this.screen() === 'review') this.screen.set('recover');
     this.error.set('');
     this.galleryOpen.set(true);
   }
@@ -349,7 +392,9 @@ export class CreateEventComponent implements OnInit {
     try {
       const checkout = await this.invitations.getCurrentCheckout();
       const current = await this.invitations.getCurrentDraft();
-      if (checkout && this.blocksChanges(checkout)) {
+      if (checkout) {
+        this.attemptId = checkout.attemptId;
+        checkoutAttempt(checkout.attemptId);
         this.checkout.set(checkout);
         this.screen.set('checkout');
         return;

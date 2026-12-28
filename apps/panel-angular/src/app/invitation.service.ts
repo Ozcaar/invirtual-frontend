@@ -6,6 +6,8 @@ import { AuthService } from './auth.service';
 import type {
   DraftCheckoutReadDTO,
   DraftCreateDTO,
+  DraftPublicationRequest,
+  DraftPublishReadDTO,
   DraftReadDTO,
   DraftUpdateDTO,
   InvitationCreationContextReadDTO,
@@ -85,6 +87,33 @@ export class InvitationService {
       if (error instanceof HttpErrorResponse && error.status === 404) return null;
       throw error;
     }
+  }
+
+  async publishDraft(request: DraftPublicationRequest): Promise<DraftPublishReadDTO> {
+    const headers = await this.draftHeaders();
+    return firstValueFrom(
+      this.http.post<DraftPublishReadDTO>(new URL('/api/draft/publish', environment.apiBase).toString(), request, { headers }),
+    );
+  }
+
+  async startCheckout(draftId: string, version: number, promoCode?: string): Promise<DraftCheckoutReadDTO> {
+    const headers = await this.draftHeaders();
+    const body = { draftId, version, ...(promoCode && { promoCode }) };
+    return firstValueFrom(
+      this.http.post<DraftCheckoutReadDTO>(new URL('/api/draft/checkout', environment.apiBase).toString(), body, { headers }),
+    );
+  }
+
+  async getCheckout(attemptId: string): Promise<DraftCheckoutReadDTO> {
+    const headers = await this.draftHeaders();
+    const url = new URL('/api/draft/checkout/' + encodeURIComponent(attemptId), environment.apiBase);
+    return firstValueFrom(this.http.get<DraftCheckoutReadDTO>(url.toString(), { headers }));
+  }
+
+  async cancelCheckout(attemptId: string): Promise<DraftCheckoutReadDTO> {
+    const headers = await this.draftHeaders();
+    const url = new URL('/api/draft/checkout/' + encodeURIComponent(attemptId) + '/cancel', environment.apiBase);
+    return firstValueFrom(this.http.post<DraftCheckoutReadDTO>(url.toString(), {}, { headers }));
   }
 
   async getCurrentCheckout(): Promise<DraftCheckoutReadDTO | null> {

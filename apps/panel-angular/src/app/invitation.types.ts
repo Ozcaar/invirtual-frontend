@@ -57,8 +57,23 @@ export interface DraftReadDTO {
   updatedAt: string;
 }
 
-export interface DraftCheckoutReadDTO {
+export interface DraftPublicationRequest {
   draftId: string;
+  version: number;
+  mode: 'DEMO' | 'ENTITLEMENT';
+}
+
+export interface DraftPublishReadDTO extends DraftPublicationRequest {
+  invitationUuid: string;
+  replayed: boolean;
+}
+
+export interface DraftCheckoutReadDTO {
+  attemptId: string;
+  draftId: string;
+  version: number;
+  checkoutUrl: string | null;
+  paymentKind: 'MONETARY' | 'NO_COST_DISCOUNT' | null;
   status: 'CREATING' | 'OPEN' | 'PAID_PENDING' | 'EXPIRED' | 'CANCELLED' | 'FAILED' | 'FULFILLED' | 'RESOLVED';
   fulfillmentStatus: 'PENDING' | 'FULFILLED' | 'REQUIRES_REVIEW' | 'RESOLVED' | null;
   invitationUuid: string | null;

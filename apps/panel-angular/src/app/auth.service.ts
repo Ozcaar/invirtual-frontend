@@ -8,6 +8,22 @@ import type { PlanSelection } from './invitation.types';
 const pendingPlanKey = 'invirtual.pendingPlan';
 const planLifetime = 30 * 60 * 1000;
 
+const checkoutKey = 'invirtual.checkoutAttempt';
+
+// This is only a lookup key. Ownership and delivery always come from the authenticated API.
+export const attemptUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function checkoutAttempt(value?: string | null): string | null {
+  try {
+    if (value === null) sessionStorage.removeItem(checkoutKey);
+    if (value && attemptUuid.test(value)) sessionStorage.setItem(checkoutKey, value);
+    const stored = sessionStorage.getItem(checkoutKey);
+    return stored && attemptUuid.test(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
 export function readPlanSelection(values: readonly string[]): PlanSelection | 'invalid' | null {
   if (values.length === 0) return null;
   const [code] = values;
