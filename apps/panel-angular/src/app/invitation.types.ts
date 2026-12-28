@@ -36,6 +36,13 @@ export interface DraftUpdateDTO extends DraftCreateDTO {
   configuration: Record<string, unknown>;
 }
 
+export interface TemplateReadDTO {
+  id: string;
+  name: string;
+  description: string | null;
+  thumbnailUrl: string | null;
+}
+
 export interface DraftReadDTO {
   id: string;
   version: number;

@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideArrowLeft, LucideInfo } from '@lucide/angular';
 import { readPlanSelection } from './auth.service';
 import { InvitationService } from './invitation.service';
+import { TemplateGalleryComponent } from './template-gallery.component';
 import type {
   DraftCheckoutReadDTO, DraftReadDTO, InvitationCreationContextReadDTO,
   InvitationTypeReadDTO, PlanReadDTO, PlanSelection,
@@ -14,7 +15,7 @@ import type {
 @Component({
   selector: 'app-create-event',
   standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, LucideArrowLeft, LucideInfo],
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, LucideArrowLeft, LucideInfo, TemplateGalleryComponent],
   templateUrl: './create-event.component.html',
 })
 export class CreateEventComponent implements OnInit {
@@ -34,6 +35,7 @@ export class CreateEventComponent implements OnInit {
   protected readonly keepingConflict = signal(false);
   protected readonly removeTemplate = signal(false);
   protected readonly confirmingDiscard = signal(false);
+  protected readonly galleryOpen = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly reloadRequired = signal(false);
@@ -302,6 +304,39 @@ export class CreateEventComponent implements OnInit {
     } catch (error) {
       this.handleWriteError(error);
     } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected savedTypeName(draft: DraftReadDTO): string {
+    if (draft.invitationTypeId === null) return 'Tipo por elegir';
+    return this.types().find(type => type.invitationTypeId === draft.invitationTypeId)?.name ?? 'Tipo guardado';
+  }
+
+  protected openGallery(draft: DraftReadDTO): void {
+    this.mode.set(this.savedMode(draft));
+    this.error.set('');
+    this.galleryOpen.set(true);
+  }
+
+  protected async saveTemplate(templateId: string): Promise<void> {
+    const draft = this.draft();
+    if (!draft || !this.galleryOpen() || this.busy() || this.reloadRequired() || this.checkout()
+        || draft.template?.id === templateId) return;
+    this.busy.set(true);
+    try {
+      const saved = await this.invitations.updateDraft({
+        id: draft.id, version: draft.version, planCode: draft.plan.code,
+        name: draft.name, invitationTypeId: draft.invitationTypeId, slugUrl: draft.slugUrl,
+        templateId, schemaVersion: draft.schemaVersion, configuration: draft.configuration,
+      });
+      this.rememberMode(saved, this.mode());
+      this.draft.set(saved);
+      this.screen.set('saved');
+    } catch (error) {
+      this.handleWriteError(error);
+    } finally {
+      this.galleryOpen.set(false);
       this.busy.set(false);
     }
   }

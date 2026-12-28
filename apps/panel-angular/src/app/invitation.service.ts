@@ -12,6 +12,7 @@ import type {
   InvitationReadDTO,
   InvitationTypeReadDTO,
   PlanReadDTO,
+  TemplateReadDTO,
 } from './invitation.types';
 
 @Injectable({ providedIn: 'root' })
@@ -62,6 +63,15 @@ export class InvitationService {
       this.http.get<InvitationTypeReadDTO[]>(new URL('/invitation/type/list', environment.apiBase).toString(), {
         headers: { Authorization: `Bearer ${session.access_token}` },
       }),
+    );
+  }
+
+  async getTemplates(planCode: string, invitationTypeId: number | null): Promise<TemplateReadDTO[]> {
+    const headers = await this.draftHeaders();
+    const params: Record<string, string | number> = { planCode };
+    if (invitationTypeId !== null) params['invitationTypeId'] = invitationTypeId;
+    return firstValueFrom(
+      this.http.get<TemplateReadDTO[]>(new URL('/api/template/list', environment.apiBase).toString(), { headers, params }),
     );
   }
 

@@ -1,3 +1,4 @@
+@if (!galleryOpen()) {
 <header class="mb-9 border-b border-border pb-7">
   <a routerLink="/panel" class="inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
     <svg lucideArrowLeft aria-hidden="true" class="size-4"></svg>
@@ -8,6 +9,7 @@
     Puedes guardar un borrador con solo elegir un plan. Guardar conserva tu derecho de uso y no inicia ningún cobro ni vigencia.
   </p>
 </header>
+}
 
 @if (screen() === 'loading') {
   <p role="status" class="rounded-sm border border-border bg-card p-5 text-sm">Consultando tu borrador y tus opciones…</p>
@@ -36,7 +38,13 @@
   @if (notice()) {
     <p role="status" class="mb-6 rounded-sm border border-accent/70 bg-accent/25 px-5 py-4 text-sm leading-6">{{ notice() }}</p>
   }
-  @if (screen() === 'recover' || screen() === 'saved') {
+  @if (galleryOpen()) {
+    @if (draft(); as saved) {
+      <app-template-gallery [draft]="saved" [demo]="mode() === 'DEMO'" [busy]="busy()"
+        [typeName]="savedTypeName(saved)"
+        (back)="galleryOpen.set(false)" (save)="saveTemplate($event)" />
+    }
+  } @else if (screen() === 'recover' || screen() === 'saved') {
     @if (draft(); as saved) {
       <section class="max-w-2xl rounded-sm border border-border border-t-4 border-t-primary bg-card p-6 sm:p-8" aria-labelledby="draft-title">
         <h2 id="draft-title" role="status" class="text-xl font-semibold">
@@ -82,7 +90,10 @@
           </div>
         } @else {
           <div class="mt-7 flex flex-wrap gap-3">
-            <button type="button" (click)="edit()" [disabled]="busy() || reloadRequired()" class="min-h-11 rounded-sm bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60">
+            <button type="button" (click)="openGallery(saved)" [disabled]="busy() || reloadRequired()" class="min-h-11 rounded-sm bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60">
+              {{ saved.template ? 'Cambiar plantilla' : 'Elegir plantilla' }}
+            </button>
+            <button type="button" (click)="edit()" [disabled]="busy() || reloadRequired()" class="min-h-11 rounded-sm border border-border px-5 text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60">
               {{ screen() === 'saved' ? 'Seguir editando' : 'Retomar borrador' }}
             </button>
             @if (screen() === 'recover' && canUseSelection()) {
