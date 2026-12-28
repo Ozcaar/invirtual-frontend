@@ -1,9 +1,11 @@
 import { Component, signal } from "@angular/core";
+import { Router } from "@angular/router";
 import { AuthService } from "./auth.service";
 
 @Component({
   selector: "app-login",
   standalone: true,
+  host: { "(window:pageshow)": "onPageShow($event)" },
   template: `
     <main class="login">
       <h1>Inicia sesión en InviRtual</h1>
@@ -59,7 +61,17 @@ export class LoginComponent {
   readonly loading = signal(false);
   readonly error = signal("");
 
-  constructor(readonly auth: AuthService) {}
+  constructor(readonly auth: AuthService, router: Router) {
+    // Direct visits and a return from a cancelled login discard the previous selection.
+    if (router.getCurrentNavigation()?.extras.info !== "pricing") auth.takePendingPlan();
+  }
+
+  protected onPageShow(event: Event): void {
+    if ("persisted" in event && event.persisted && this.loading()) {
+      this.auth.takePendingPlan();
+      this.loading.set(false);
+    }
+  }
 
   async login(): Promise<void> {
     this.loading.set(true);
@@ -68,6 +80,7 @@ export class LoginComponent {
     try {
       await this.auth.signInWithGoogle();
     } catch (error) {
+      this.auth.takePendingPlan();
       this.error.set(
         error instanceof Error ? error.message : "No se pudo iniciar sesión.",
       );

@@ -55,23 +55,24 @@ export const STEPS_LANDING = [
 
 export const PRICING_PLANS = [
   {
+    code: "DEMO",
     name: "Gratis",
     price: "$0",
     period: "/3 días",
     description: "Perfecto para probar la plataforma",
     features: [
-      "Hasta 10 invitados",
+      "Hasta 50 invitados",
       "3 plantillas básicas",
       "RSVP básico",
       "Marca de agua InviRtual",
       "Soporte por email",
     ],
-    cta: "Empezar gratis",
     popular: false,
     gradient: "from-muted to-muted/50",
     btnText: "Comienza gratis"
   },
   {
+    code: "INVITATION_BASIC",
     name: "Básico",
     price: "$29",
     period: "/1 año",
@@ -85,12 +86,12 @@ export const PRICING_PLANS = [
       "Estadísticas detalladas",
       "Soporte prioritario",
     ],
-    cta: "Empezar ahora",
     popular: true,
     gradient: "from-primary via-secondary to-accent",
     btnText: "Empezar ahora"
   },
   {
+    code: "INVITATION_PREMIUM",
     name: "Premium",
     price: "$50",
     period: "/1 año",
@@ -104,10 +105,9 @@ export const PRICING_PLANS = [
       "Gestor de cuenta dedicado",
       "Capacitación incluida",
     ],
-    cta: "Contactar ventas",
     popular: false,
     gradient: "from-accent to-accent/50",
-    btnText: "Contactar ventas"
+    btnText: "Elegir Premium"
   },
 ]
 

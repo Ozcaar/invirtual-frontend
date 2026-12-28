@@ -1,10 +1,17 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, RedirectCommand, Router } from '@angular/router';
 import { AuthService } from './auth.service';
 
-export const authGuard: CanActivateFn = async () => {
+export const authGuard: CanActivateFn = async (route) => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
-  return (await auth.getSession()) ? true : router.createUrlTree(['/login']);
+  if (await auth.getSession()) return true;
+
+  const login = router.createUrlTree(['/login']);
+  const plans = route.queryParamMap.getAll('plan');
+  if (!plans.length) return login;
+
+  auth.rememberPlan(plans);
+  return new RedirectCommand(login, { replaceUrl: true, info: 'pricing' });
 };

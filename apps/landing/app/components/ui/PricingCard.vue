@@ -38,10 +38,10 @@
             </ul>
 
             <div class="">
-                <button
+                <a :href="href"
                     :class="['btn btn-md w-full group text-primary-content font-normal transition-colors duration-300 ease-in-out', popular ? 'btn-primary bg-primary hover:bg-(--color-primary-80)' : 'btn-neutral bg-white border-neutral border-[1.5px] hover:bg-(--color-neutral-60)']">
                     {{ btnText }}
-                </button>
+                </a>
             </div>
         </div>
     </div>
@@ -70,9 +70,9 @@ defineProps({
         type: Array,
         default: () => [],
     },
-    cta: {
+    href: {
         type: String,
-        default: '',
+        required: true,
     },
     popular: {
         type: Boolean,

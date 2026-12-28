@@ -37,6 +37,7 @@ export class AuthCallbackComponent implements OnInit {
     const session = await this.auth.getSession();
 
     if (!session) {
+      this.auth.takePendingPlan();
       await this.router.navigateByUrl('/login?error=oauth');
       return;
     }
@@ -47,8 +48,14 @@ export class AuthCallbackComponent implements OnInit {
 
     try {
       await this.auth.provisionUser(session.access_token);
-      await this.router.navigateByUrl('/panel');
+      const plan = this.auth.takePendingPlan();
+      if (plan) {
+        await this.router.navigate(['/panel'], { queryParams: { plan }, replaceUrl: true });
+      } else {
+        await this.router.navigateByUrl('/panel');
+      }
     } catch {
+      this.auth.takePendingPlan();
       this.message.set('No se pudo preparar tu cuenta. Intenta iniciar sesión de nuevo.');
       this.hasProvisioningError.set(true);
     }

@@ -3,6 +3,19 @@ import { Injectable } from '@angular/core';
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../environments/environment';
+import type { PlanSelection } from './invitation.types';
+
+const pendingPlanKey = 'invirtual.pendingPlan';
+const planLifetime = 30 * 60 * 1000;
+
+export function readPlanSelection(values: readonly string[]): PlanSelection | 'invalid' | null {
+  if (values.length === 0) return null;
+  const [code] = values;
+  if (values.length === 1 && (code === 'DEMO' || code === 'INVITATION_BASIC' || code === 'INVITATION_PREMIUM')) {
+    return code;
+  }
+  return 'invalid';
+}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -15,6 +28,33 @@ export class AuthService {
         auth: { flowType: 'pkce' },
       })
     : null;
+
+  rememberPlan(values: string[]): void {
+    const plan = readPlanSelection(values);
+    try {
+      sessionStorage.removeItem(pendingPlanKey);
+      sessionStorage.setItem(pendingPlanKey, JSON.stringify({ plan, expiresAt: Date.now() + planLifetime }));
+    } catch {
+      // A browser that blocks storage can still continue to the normal login.
+    }
+  }
+
+  takePendingPlan(): PlanSelection | 'invalid' | null {
+    try {
+      const saved = sessionStorage.getItem(pendingPlanKey);
+      sessionStorage.removeItem(pendingPlanKey);
+      if (!saved) return null;
+      const { plan, expiresAt }: { plan: unknown; expiresAt: unknown } = JSON.parse(saved);
+      const now = Date.now();
+      if (typeof plan !== 'string' || typeof expiresAt !== 'number' || !Number.isFinite(expiresAt)
+          || expiresAt <= now || expiresAt > now + planLifetime) {
+        return null;
+      }
+      return readPlanSelection([plan]);
+    } catch {
+      return null;
+    }
+  }
 
   async signInWithGoogle(): Promise<void> {
     if (!this.client) throw new Error('Supabase no está configurado.');

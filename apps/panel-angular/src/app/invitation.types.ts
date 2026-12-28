@@ -1,3 +1,22 @@
+export type PlanSelection = 'DEMO' | 'INVITATION_BASIC' | 'INVITATION_PREMIUM';
+
+export interface PlanReadDTO {
+  code: string;
+  name: string;
+}
+
+export interface InvitationCreationContextReadDTO {
+  availableEntitlement: {
+    plan: { id: string; code: string | null; name: string | null } | null;
+    capabilities: { maxPeople: number; durationDays: number };
+  } | null;
+  demo: {
+    eligible: boolean;
+    blockedReason: string | null;
+    capabilities: { maxPeople: number; durationDays: number };
+  };
+}
+
 export interface InvitationCreateDTO {
   name: string;
   invitationTypeId: number;

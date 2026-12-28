@@ -1,3 +1,14 @@
+@if (planMessage()) {
+  <div class="mb-8 rounded-sm border border-primary/50 bg-primary/10 px-5 py-4 text-sm leading-6 text-foreground">
+    <p role="status">{{ planMessage() }}</p>
+    @if (planCheckFailed()) {
+      <button type="button" (click)="checkPlan()"
+        class="mt-2 min-h-10 rounded-sm border border-border bg-card px-4 font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        Volver a consultar el plan
+      </button>
+    }
+  </div>
+}
 @if (eventCreated) {
   <p role="status" class="mb-8 border border-accent/70 bg-accent/25 px-5 py-4 text-sm text-foreground">
     Tu evento se creó correctamente.

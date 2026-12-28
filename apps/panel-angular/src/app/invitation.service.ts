@@ -3,7 +3,13 @@ import { Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../environments/environment';
 import { AuthService } from './auth.service';
-import type { InvitationCreateDTO, InvitationReadDTO, InvitationTypeReadDTO } from './invitation.types';
+import type {
+  InvitationCreateDTO,
+  InvitationCreationContextReadDTO,
+  InvitationReadDTO,
+  InvitationTypeReadDTO,
+  PlanReadDTO,
+} from './invitation.types';
 
 @Injectable({ providedIn: 'root' })
 export class InvitationService {
@@ -18,6 +24,28 @@ export class InvitationService {
 
     return firstValueFrom(
       this.http.get<InvitationReadDTO[]>(new URL('/invitation/list', environment.apiBase).toString(), {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      }),
+    );
+  }
+
+  async getCreationContext(): Promise<InvitationCreationContextReadDTO> {
+    const session = await this.auth.getSession();
+    if (!session) throw new Error('Se requiere una sesión activa para consultar los derechos disponibles.');
+
+    return firstValueFrom(
+      this.http.get<InvitationCreationContextReadDTO>(new URL('/invitation/creation-context', environment.apiBase).toString(), {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      }),
+    );
+  }
+
+  async getActivePlans(): Promise<PlanReadDTO[]> {
+    const session = await this.auth.getSession();
+    if (!session) throw new Error('Se requiere una sesión activa para consultar los planes.');
+
+    return firstValueFrom(
+      this.http.get<PlanReadDTO[]>(new URL('/api/plan/list', environment.apiBase).toString(), {
         headers: { Authorization: `Bearer ${session.access_token}` },
       }),
     );
